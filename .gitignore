@@ -1,0 +1,12 @@
+node_modules/
+*.retry
+*.tar.gz
+*.zip
+*.DS_Store
+Thumbs.db
+id_rsa*
+id_ed25519*
+*.pem
+*.key
+.env
+.env.*

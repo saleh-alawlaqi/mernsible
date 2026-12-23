@@ -1,0 +1,23 @@
+---
+app_user: mernapp
+app_group: mernapp
+app_dir: /opt/mernapp
+frontend_dir: "{{ app_dir }}/frontend"
+backend_dir: "{{ app_dir }}/backend"
+
+common_packages:
+  - curl
+  - git
+  - ufw
+  - unzip
+  - build-essential
+
+mongodb_version: "7.0"
+mongodb_bind_ip: "0.0.0.0"
+mongodb_port: 27017
+mongodb_dbpath: "/var/lib/mongodb"
+mongodb_admin_user: "mern_admin"
+mongodb_admin_password: "ChangeMe_StrongPass123!"
+
+node_major_version: 20
+pm2_app_name: "mern-backend"

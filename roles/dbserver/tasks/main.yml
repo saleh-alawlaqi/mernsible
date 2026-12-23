@@ -1,0 +1,86 @@
+---
+- name: Install prerequisites for MongoDB repository
+  ansible.builtin.apt:
+    name:
+      - gnupg
+      - curl
+      - python3-pymongo
+    state: present
+    update_cache: true
+
+- name: Ensure keyrings directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Download MongoDB GPG key
+  ansible.builtin.get_url:
+    url: "https://www.mongodb.org/static/pgp/server-{{ mongodb_version }}.asc"
+    dest: /etc/apt/keyrings/mongodb-server.asc
+    mode: "0644"
+
+- name: Add MongoDB APT repository
+  ansible.builtin.apt_repository:
+    repo: "deb [ signed-by=/etc/apt/keyrings/mongodb-server.asc ] https://repo.mongodb.org/apt/ubuntu {{ ansible_distribution_release }}/mongodb-org/{{ mongodb_version }} multiverse"
+    filename: mongodb-org
+    state: present
+
+- name: Install MongoDB packages
+  ansible.builtin.apt:
+    name: mongodb-org
+    state: present
+    update_cache: true
+
+- name: Ensure MongoDB data directory exists
+  ansible.builtin.file:
+    path: "{{ mongodb_dbpath }}"
+    state: directory
+    owner: mongodb
+    group: mongodb
+    mode: "0755"
+
+- name: Deploy mongod.conf template
+  ansible.builtin.template:
+    src: mongod.conf.j2
+    dest: /etc/mongod.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: mongod_conf
+
+- name: Start and enable mongod service
+  ansible.builtin.service:
+    name: mongod
+    state: started
+    enabled: true
+
+- name: Restart mongod if configuration changed
+  ansible.builtin.service:
+    name: mongod
+    state: restarted
+  when: mongod_conf.changed
+
+- name: Wait for MongoDB port to listen
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ mongodb_port }}"
+    timeout: 30
+
+- name: Create MongoDB root user if not present
+  ansible.builtin.shell: |
+    mongosh --quiet --eval '
+      db = db.getSiblingDB("admin");
+      try {
+        db.createUser({
+          user: "{{ mongodb_admin_user }}",
+          pwd: "{{ mongodb_admin_password }}",
+          roles: [{ role: "root", db: "admin" }]
+        });
+      } catch (e) {
+        if (!e.message.includes("already exists")) throw e;
+      }
+    '
+  args:
+    executable: /bin/bash
+  no_log: true
